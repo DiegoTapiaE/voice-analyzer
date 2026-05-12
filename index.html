@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Analizador Vocal</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #0a0a0f;
+    color: #e8e8f0;
+    min-height: 100vh;
+    padding: 20px;
+    background-image: 
+      radial-gradient(circle at 20% 0%, rgba(120, 80, 200, 0.08) 0%, transparent 50%),
+      radial-gradient(circle at 80% 100%, rgba(80, 200, 180, 0.06) 0%, transparent 50%);
+  }
+  
+  .container { max-width: 1200px; margin: 0 auto; }
+  
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #a78bfa, #6ee7d4);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  
+  .subtitle {
+    font-size: 12px;
+    color: #8a8aa0;
+    margin-top: 4px;
+  }
+  
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  
+  button {
+    background: rgba(255,255,255,0.04);
+    color: #e8e8f0;
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  
+  button:hover { background: rgba(255,255,255,0.08); }
+  button:active { transform: scale(0.97); }
+  
+  button.primary {
+    background: linear-gradient(135deg, #7c3aed, #5b21b6);
+    border-color: transparent;
+  }
+  
+  button.primary:hover { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+  button.danger { background: #b91c1c; border-color: transparent; }
+  button.danger:hover { background: #dc2626; }
+  
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  
+  .card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  
+  .card-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #6a6a80;
+    margin-bottom: 10px;
+  }
+  
+  .note-display {
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-feature-settings: 'tnum';
+    line-height: 1;
+  }
+  
+  .note-current { color: #6ee7d4; }
+  .note-low { color: #60a5fa; }
+  .note-high { color: #f472b6; }
+  
+  .note-sub {
+    font-size: 12px;
+    color: #8a8aa0;
+    margin-top: 6px;
+    font-feature-settings: 'tnum';
+  }
+  
+  .cents-bar {
+    width: 100%;
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    margin-top: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .cents-indicator {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 3px;
+    height: 100%;
+    background: #6ee7d4;
+    border-radius: 2px;
+    transition: transform 0.05s linear;
+    margin-left: -1.5px;
+  }
+  
+  .cents-center {
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    width: 1px;
+    height: 10px;
+    background: rgba(255,255,255,0.2);
+  }
+  
+  .visualizer-section {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  
+  .visualizer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  
+  .visualizer-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: #c0c0d0;
+  }
+  
+  .visualizer-info {
+    font-size: 11px;
+    color: #6a6a80;
+    font-feature-settings: 'tnum';
+  }
+  
+  .canvas-wrap {
+    position: relative;
+    background: #050507;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  
+  canvas {
+    display: block;
+    width: 100%;
+  }
+  
+  .vibrato-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  
+  .stat { text-align: center; }
+  
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6a6a80;
+    margin-bottom: 4px;
+  }
+  
+  .stat-value {
+    font-size: 18px;
+    font-weight: 600;
+    color: #e8e8f0;
+    font-feature-settings: 'tnum';
+  }
+  
+  .stat-unit {
+    font-size: 10px;
+    color: #8a8aa0;
+    margin-left: 2px;
+  }
+  
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #8a8aa0;
+  }
+  
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6a6a80;
+  }
+  
+  .status-dot.active {
+    background: #6ee7d4;
+    box-shadow: 0 0 8px rgba(110, 231, 212, 0.6);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  
+  details.help {
+    margin-top: 20px;
+    background: rgba(124, 58, 237, 0.06);
+    border: 1px solid rgba(124, 58, 237, 0.15);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  
+  details.help summary {
+    padding: 14px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: #d4c5ff;
+    user-select: none;
+    list-style: none;
+  }
+  
+  details.help summary::-webkit-details-marker { display: none; }
+  details.help summary::before { content: '▸ '; transition: transform 0.2s; display: inline-block; }
+  details.help[open] summary::before { transform: rotate(90deg); }
+  
+  details.help .help-content {
+    padding: 0 16px 16px;
+    font-size: 13px;
+    color: #b0b0c0;
+    line-height: 1.6;
+  }
+  
+  details.help strong { color: #d4c5ff; }
+  
+  @media (max-width: 768px) {
+    body { padding: 12px; }
+    h1 { font-size: 18px; }
+    .subtitle { font-size: 11px; }
+    header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; }
+    .controls { width: 100%; justify-content: space-between; }
+    .controls button { flex: 1; padding: 12px 10px; font-size: 12px; }
+    .status { flex: 0 0 auto; padding: 0 4px; }
+    
+    /* Grid en móvil: grave + aguda en fila, nota actual abajo */
+    .grid {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas:
+        "low high"
+        "current current";
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card-low { grid-area: low; }
+    .card-high { grid-area: high; }
+    .card-current { grid-area: current; }
+    
+    .card { padding: 14px; }
+    .note-display { font-size: 32px; }
+    .card-current .note-display { font-size: 44px; }
+    
+    .visualizer-section { padding: 12px; }
+    .vibrato-stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat-value { font-size: 16px; }
+  }
+  
+  @media (max-width: 380px) {
+    .note-display { font-size: 28px; }
+    .card-current .note-display { font-size: 38px; }
+    .controls { flex-direction: column; }
+    .controls button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Analizador Vocal</h1>
+      <div class="subtitle">Detección de pitch · Análisis de vibrato y rango</div>
+    </div>
+    <div class="controls">
+      <span class="status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Inactivo</span>
+      </span>
+      <button id="startBtn" class="primary">Iniciar micrófono</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card card-current">
+      <div class="card-label">Nota actual</div>
+      <div class="note-display note-current" id="currentNote">—</div>
+      <div class="note-sub"><span id="currentFreq">0</span> Hz · <span id="currentCents">+0</span> cents</div>
+      <div class="cents-bar">
+        <div class="cents-center"></div>
+        <div class="cents-indicator" id="centsIndicator"></div>
+      </div>
+    </div>
+    <div class="card card-low">
+      <div class="card-label">Nota más grave</div>
+      <div class="note-display note-low" id="lowNote">—</div>
+      <div class="note-sub"><span id="lowFreq">0</span> Hz</div>
+    </div>
+    <div class="card card-high">
+      <div class="card-label">Nota más aguda</div>
+      <div class="note-display note-high" id="highNote">—</div>
+      <div class="note-sub"><span id="highFreq">0</span> Hz</div>
+    </div>
+  </div>
+
+  <div class="visualizer-section">
+    <div class="visualizer-header">
+      <div class="visualizer-title">Pitch en el tiempo</div>
+      <div class="visualizer-info">Ventana: 6s</div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="pitchCanvas"></canvas>
+    </div>
+    <div class="vibrato-stats">
+      <div class="stat">
+        <div class="stat-label">Vibrato Hz</div>
+        <div class="stat-value"><span id="vibratoRate">—</span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Extensión</div>
+        <div class="stat-value"><span id="vibratoExtent">—</span><span class="stat-unit">¢</span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Estabilidad</div>
+        <div class="stat-value"><span id="stability">—</span><span class="stat-unit">%</span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Volumen</div>
+        <div class="stat-value"><span id="rmsLevel">—</span><span class="stat-unit">dB</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="visualizer-section">
+    <div class="visualizer-header">
+      <div class="visualizer-title">Forma de onda</div>
+      <div class="visualizer-info">Señal en tiempo real</div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="waveCanvas"></canvas>
+    </div>
+  </div>
+
+  <details class="help">
+    <summary>Cómo usar y qué significan las métricas</summary>
+    <div class="help-content">
+      Dale a <strong>"Iniciar micrófono"</strong> y permite el acceso. Canta una nota sostenida en "ah" durante 5+ segundos para medir bien el vibrato.<br><br>
+      <strong>Vibrato sano:</strong> 5–7 Hz con extensión de 50–100 cents.<br>
+      <strong>Estabilidad alta + extensión baja</strong> = nota plana sin vibrato.<br>
+      <strong>Extensión alta + Hz irregular</strong> = vibrato sin control.<br>
+      <strong>Mapear rango:</strong> dale Reset y haz una sirena (glissando) desde tu nota más grave hasta la más aguda, varias veces.<br>
+      <strong>Eje izquierdo:</strong> nombre de nota + octava. La pastilla turquesa marca la nota que estás cantando ahorita.
+    </div>
+  </details>
+</div>
+
+<script>
+function autoCorrelate(buffer, sampleRate) {
+  const SIZE = buffer.length;
+  let rms = 0;
+  for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
+  rms = Math.sqrt(rms / SIZE);
+  if (rms < 0.01) return { freq: -1, rms };
+
+  let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+  for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
+  for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buffer[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+
+  const trimmed = buffer.slice(r1, r2);
+  const newSize = trimmed.length;
+  const c = new Array(newSize).fill(0);
+  for (let i = 0; i < newSize; i++)
+    for (let j = 0; j < newSize - i; j++)
+      c[i] = c[i] + trimmed[j] * trimmed[j + i];
+
+  let d = 0;
+  while (c[d] > c[d + 1]) d++;
+  let maxval = -1, maxpos = -1;
+  for (let i = d; i < newSize; i++) {
+    if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+  }
+  let T0 = maxpos;
+  const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+  const a = (x1 + x3 - 2 * x2) / 2;
+  const b = (x3 - x1) / 2;
+  if (a) T0 = T0 - b / (2 * a);
+  return { freq: sampleRate / T0, rms };
+}
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+function freqToNote(freq) {
+  if (freq <= 0) return null;
+  const noteNum = 12 * (Math.log2(freq / 440)) + 69;
+  const rounded = Math.round(noteNum);
+  const cents = Math.floor((noteNum - rounded) * 100);
+  const octave = Math.floor(rounded / 12) - 1;
+  const name = NOTE_NAMES[rounded % 12];
+  return { name, octave, cents, midi: rounded };
+}
+
+function midiToName(midi) {
+  const octave = Math.floor(midi / 12) - 1;
+  const name = NOTE_NAMES[midi % 12];
+  return { name, octave };
+}
+
+let audioCtx = null, analyser = null, source = null, stream = null;
+let running = false;
+let lowestFreq = Infinity, highestFreq = -Infinity;
+const pitchHistory = [];
+const HISTORY_SECONDS = 6;
+let currentMidi = null;
+
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const currentNoteEl = document.getElementById('currentNote');
+const currentFreqEl = document.getElementById('currentFreq');
+const currentCentsEl = document.getElementById('currentCents');
+const centsIndicator = document.getElementById('centsIndicator');
+const lowNoteEl = document.getElementById('lowNote');
+const lowFreqEl = document.getElementById('lowFreq');
+const highNoteEl = document.getElementById('highNote');
+const highFreqEl = document.getElementById('highFreq');
+const vibratoRateEl = document.getElementById('vibratoRate');
+const vibratoExtentEl = document.getElementById('vibratoExtent');
+const stabilityEl = document.getElementById('stability');
+const rmsLevelEl = document.getElementById('rmsLevel');
+const pitchCanvas = document.getElementById('pitchCanvas');
+const waveCanvas = document.getElementById('waveCanvas');
+const pctx = pitchCanvas.getContext('2d');
+const wctx = waveCanvas.getContext('2d');
+
+const isMobile = () => window.innerWidth <= 768;
+
+function setupCanvases() {
+  const dpr = window.devicePixelRatio || 1;
+  
+  const pitchHeight = isMobile() ? 340 : 300;
+  const pitchRect = pitchCanvas.getBoundingClientRect();
+  pitchCanvas.width = pitchRect.width * dpr;
+  pitchCanvas.height = pitchHeight * dpr;
+  pitchCanvas.style.height = pitchHeight + 'px';
+  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.scale(dpr, dpr);
+  
+  const waveHeight = isMobile() ? 80 : 120;
+  const waveRect = waveCanvas.getBoundingClientRect();
+  waveCanvas.width = waveRect.width * dpr;
+  waveCanvas.height = waveHeight * dpr;
+  waveCanvas.style.height = waveHeight + 'px';
+  wctx.setTransform(1, 0, 0, 1, 0, 0);
+  wctx.scale(dpr, dpr);
+}
+
+async function start() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    source = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    source.connect(analyser);
+    running = true;
+    statusDot.classList.add('active');
+    statusText.textContent = 'Escuchando';
+    startBtn.textContent = 'Detener';
+    startBtn.classList.remove('primary');
+    startBtn.classList.add('danger');
+    setupCanvases();
+    loop();
+  } catch (err) {
+    alert('No se pudo acceder al micrófono: ' + err.message);
+  }
+}
+
+function stop() {
+  running = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  audioCtx = null;
+  statusDot.classList.remove('active');
+  statusText.textContent = 'Inactivo';
+  startBtn.textContent = 'Iniciar micrófono';
+  startBtn.classList.remove('danger');
+  startBtn.classList.add('primary');
+}
+
+startBtn.addEventListener('click', () => running ? stop() : start());
+
+resetBtn.addEventListener('click', () => {
+  lowestFreq = Infinity;
+  highestFreq = -Infinity;
+  pitchHistory.length = 0;
+  lowNoteEl.textContent = '—';
+  highNoteEl.textContent = '—';
+  lowFreqEl.textContent = '0';
+  highFreqEl.textContent = '0';
+});
+
+const buffer = new Float32Array(2048);
+function loop() {
+  if (!running) return;
+  analyser.getFloatTimeDomainData(buffer);
+  const { freq, rms } = autoCorrelate(buffer, audioCtx.sampleRate);
+  const now = performance.now() / 1000;
+
+  drawWaveform(buffer);
+
+  if (freq > 50 && freq < 1500 && rms > 0.01) {
+    const note = freqToNote(freq);
+    if (note) {
+      currentNoteEl.textContent = note.name + note.octave;
+      currentFreqEl.textContent = freq.toFixed(1);
+      currentCentsEl.textContent = (note.cents >= 0 ? '+' : '') + note.cents;
+      centsIndicator.style.transform = `translateX(${note.cents * 1.5}px)`;
+      currentMidi = note.midi;
+      if (freq < lowestFreq) {
+        lowestFreq = freq;
+        const ln = freqToNote(freq);
+        lowNoteEl.textContent = ln.name + ln.octave;
+        lowFreqEl.textContent = freq.toFixed(1);
+      }
+      if (freq > highestFreq) {
+        highestFreq = freq;
+        const hn = freqToNote(freq);
+        highNoteEl.textContent = hn.name + hn.octave;
+        highFreqEl.textContent = freq.toFixed(1);
+      }
+      pitchHistory.push({ t: now, freq, midi: 12 * Math.log2(freq / 440) + 69 });
+    }
+  } else {
+    currentNoteEl.textContent = '—';
+    currentMidi = null;
+    pitchHistory.push({ t: now, freq: null });
+  }
+
+  while (pitchHistory.length && pitchHistory[0].t < now - HISTORY_SECONDS) pitchHistory.shift();
+
+  computeMetrics(rms);
+  drawPitchHistory(now);
+
+  requestAnimationFrame(loop);
+}
+
+function drawWaveform(buf) {
+  const w = waveCanvas.getBoundingClientRect().width;
+  const h = parseFloat(waveCanvas.style.height) || 120;
+  wctx.fillStyle = '#050507';
+  wctx.fillRect(0, 0, w, h);
+  wctx.strokeStyle = '#6ee7d4';
+  wctx.lineWidth = 1.5;
+  wctx.beginPath();
+  const slice = w / buf.length;
+  for (let i = 0; i < buf.length; i++) {
+    const x = i * slice;
+    const y = (buf[i] * 0.5 + 0.5) * h;
+    if (i === 0) wctx.moveTo(x, y);
+    else wctx.lineTo(x, y);
+  }
+  wctx.stroke();
+}
+
+function drawPitchHistory(now) {
+  const w = pitchCanvas.getBoundingClientRect().width;
+  const h = parseFloat(pitchCanvas.style.height) || 300;
+  
+  // Eje Y más ancho para mejor lectura
+  const AXIS_W = isMobile() ? 54 : 62;
+  const plotW = w - AXIS_W;
+  
+  // Fondo general
+  pctx.fillStyle = '#050507';
+  pctx.fillRect(0, 0, w, h);
+  
+  // Fondo más oscuro del eje
+  pctx.fillStyle = '#020203';
+  pctx.fillRect(0, 0, AXIS_W, h);
+  
+  // Línea separadora
+  pctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  pctx.lineWidth = 1;
+  pctx.beginPath();
+  pctx.moveTo(AXIS_W + 0.5, 0);
+  pctx.lineTo(AXIS_W + 0.5, h);
+  pctx.stroke();
+
+  // Determinar rango MIDI
+  const validMidis = pitchHistory.filter(p => p.freq).map(p => p.midi);
+  let minMidi, maxMidi;
+  
+  if (validMidis.length < 2) {
+    if (currentMidi !== null) {
+      minMidi = currentMidi - 6;
+      maxMidi = currentMidi + 6;
+    } else {
+      minMidi = 48;
+      maxMidi = 72;
+    }
+  } else {
+    minMidi = Math.min(...validMidis);
+    maxMidi = Math.max(...validMidis);
+    const range = Math.max(maxMidi - minMidi, 4);
+    const pad = range * 0.3;
+    minMidi -= pad;
+    maxMidi += pad;
+  }
+
+  const midiRange = maxMidi - minMidi;
+  const midiToY = (m) => h - ((m - minMidi) / midiRange) * h;
+  
+  // Decidir intervalo de etiquetas según densidad
+  const semitones = Math.floor(maxMidi) - Math.ceil(minMidi) + 1;
+  let labelStep = 1;
+  if (semitones > 30) labelStep = 6;
+  else if (semitones > 20) labelStep = 4;
+  else if (semitones > 12) labelStep = 2;
+  
+  // Resaltar banda de la nota actual (de fondo)
+  if (currentMidi !== null && currentMidi >= minMidi && currentMidi <= maxMidi) {
+    const yTop = midiToY(currentMidi + 0.5);
+    const yBot = midiToY(currentMidi - 0.5);
+    const grad = pctx.createLinearGradient(AXIS_W, 0, w, 0);
+    grad.addColorStop(0, 'rgba(110, 231, 212, 0.12)');
+    grad.addColorStop(1, 'rgba(110, 231, 212, 0.03)');
+    pctx.fillStyle = grad;
+    pctx.fillRect(AXIS_W, yTop, plotW, yBot - yTop);
+  }
+  
+  // Líneas guía y etiquetas
+  const fontSize = isMobile() ? 11 : 12;
+  pctx.font = fontSize + 'px Inter, -apple-system, sans-serif';
+  pctx.textBaseline = 'middle';
+  
+  for (let m = Math.ceil(minMidi); m <= Math.floor(maxMidi); m++) {
+    const y = midiToY(m);
+    const noteInfo = midiToName(m);
+    const isC = noteInfo.name === 'C';
+    const isCurrent = currentMidi !== null && Math.round(currentMidi) === m;
+    const showLabel = isC || (m % labelStep === 0) || isCurrent;
+    
+    // Líneas: más fuerte en C, suave en resto
+    if (showLabel) {
+      pctx.strokeStyle = isC ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.05)';
+      pctx.lineWidth = 1;
+      pctx.beginPath();
+      pctx.moveTo(AXIS_W, y);
+      pctx.lineTo(w, y);
+      pctx.stroke();
+    }
+    
+    // Etiquetas
+    if (showLabel) {
+      const label = noteInfo.name + noteInfo.octave;
+      
+      if (isCurrent) {
+        // Pastilla resaltada para nota actual
+        pctx.textAlign = 'center';
+        const textW = pctx.measureText(label).width;
+        const padX = 7;
+        const pillW = textW + padX * 2;
+        const pillH = fontSize + 8;
+        const pillX = (AXIS_W - pillW) / 2;
+        const pillY = y - pillH / 2;
+        
+        // Rounded rect
+        const r = 5;
+        pctx.fillStyle = '#6ee7d4';
+        pctx.beginPath();
+        pctx.moveTo(pillX + r, pillY);
+        pctx.lineTo(pillX + pillW - r, pillY);
+        pctx.quadraticCurveTo(pillX + pillW, pillY, pillX + pillW, pillY + r);
+        pctx.lineTo(pillX + pillW, pillY + pillH - r);
+        pctx.quadraticCurveTo(pillX + pillW, pillY + pillH, pillX + pillW - r, pillY + pillH);
+        pctx.lineTo(pillX + r, pillY + pillH);
+        pctx.quadraticCurveTo(pillX, pillY + pillH, pillX, pillY + pillH - r);
+        pctx.lineTo(pillX, pillY + r);
+        pctx.quadraticCurveTo(pillX, pillY, pillX + r, pillY);
+        pctx.closePath();
+        pctx.fill();
+        
+        // Glow
+        pctx.shadowColor = '#6ee7d4';
+        pctx.shadowBlur = 8;
+        pctx.fillStyle = '#0a0a0f';
+        pctx.font = 'bold ' + fontSize + 'px Inter, sans-serif';
+        pctx.fillText(label, pillX + pillW / 2, y + 1);
+        pctx.shadowBlur = 0;
+        pctx.font = fontSize + 'px Inter, sans-serif';
+      } else {
+        pctx.textAlign = 'right';
+        pctx.fillStyle = isC ? '#a0a0b8' : '#5a5a72';
+        pctx.fillText(label, AXIS_W - 10, y + 1);
+      }
+    }
+  }
+  
+  pctx.textAlign = 'left';
+
+  if (validMidis.length < 2) return;
+
+  // Curva de pitch
+  pctx.strokeStyle = '#a78bfa';
+  pctx.lineWidth = 2.2;
+  pctx.lineJoin = 'round';
+  pctx.lineCap = 'round';
+  pctx.beginPath();
+  let drawing = false;
+  for (const p of pitchHistory) {
+    const x = AXIS_W + ((p.t - (now - HISTORY_SECONDS)) / HISTORY_SECONDS) * plotW;
+    if (p.freq) {
+      const y = midiToY(p.midi);
+      if (!drawing) { pctx.moveTo(x, y); drawing = true; }
+      else pctx.lineTo(x, y);
+    } else {
+      drawing = false;
+    }
+  }
+  pctx.stroke();
+
+  // Punto final
+  const last = pitchHistory[pitchHistory.length - 1];
+  if (last && last.freq) {
+    const x = AXIS_W + ((last.t - (now - HISTORY_SECONDS)) / HISTORY_SECONDS) * plotW;
+    const y = midiToY(last.midi);
+    pctx.fillStyle = '#6ee7d4';
+    pctx.shadowColor = '#6ee7d4';
+    pctx.shadowBlur = 14;
+    pctx.beginPath();
+    pctx.arc(x, y, 5, 0, Math.PI * 2);
+    pctx.fill();
+    pctx.shadowBlur = 0;
+  }
+}
+
+function computeMetrics(rms) {
+  if (rms > 0) {
+    const db = 20 * Math.log10(rms);
+    rmsLevelEl.textContent = db.toFixed(1);
+  }
+
+  const cutoff = (performance.now() / 1000) - 2;
+  const recent = pitchHistory.filter(p => p.freq && p.t >= cutoff);
+  if (recent.length < 30) {
+    vibratoRateEl.textContent = '—';
+    vibratoExtentEl.textContent = '—';
+    stabilityEl.textContent = '—';
+    return;
+  }
+
+  const midis = recent.map(p => p.midi);
+  const mean = midis.reduce((a, b) => a + b, 0) / midis.length;
+  const centsSeries = midis.map(m => (m - mean) * 100);
+
+  const maxC = Math.max(...centsSeries);
+  const minC = Math.min(...centsSeries);
+  const extent = (maxC - minC) / 2;
+  vibratoExtentEl.textContent = extent.toFixed(0);
+
+  const variance = centsSeries.reduce((a, c) => a + c * c, 0) / centsSeries.length;
+  const stdDev = Math.sqrt(variance);
+  const stab = Math.max(0, Math.min(100, 100 - stdDev));
+  stabilityEl.textContent = stab.toFixed(0);
+
+  let crossings = 0;
+  for (let i = 1; i < centsSeries.length; i++) {
+    if ((centsSeries[i - 1] < 0 && centsSeries[i] >= 0) ||
+        (centsSeries[i - 1] >= 0 && centsSeries[i] < 0)) {
+      crossings++;
+    }
+  }
+  const duration = recent[recent.length - 1].t - recent[0].t;
+  const rate = duration > 0 ? (crossings / 2) / duration : 0;
+  if (extent > 15) {
+    vibratoRateEl.textContent = rate.toFixed(1);
+  } else {
+    vibratoRateEl.textContent = '—';
+  }
+}
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    setupCanvases();
+    drawPitchHistory(performance.now() / 1000);
+  }, 100);
+});
+
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => {
+    setupCanvases();
+    drawPitchHistory(performance.now() / 1000);
+  }, 200);
+});
+
+setupCanvases();
+drawPitchHistory(performance.now() / 1000);
+</script>
+</body>
+</html>
